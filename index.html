@@ -1,0 +1,1339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASCII Loy Krathong</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Mono:wght@400;700&display=swap">
+<style>
+/* Layout: full-bleed ASCII river at night; status text top and bottom-left, settings card behind the hamburger bottom-left (full width on phones), the "float my own" card top centre. Single dark look, same shell as the ASCII snowy night. */
+:root {
+  --bg: #03050c;
+  --hud: #7d8299;
+  --gold: #ffc337;
+  --rec: #ff3b3b;
+  --ink: #ecebf5;
+  --ink-dim: rgba(236, 235, 245, .6);
+  --card: rgba(8, 10, 22, .8);
+  --edge: rgba(236, 235, 245, .14);
+  --accent: #ffa63c;
+  --font-display: "Chakra Petch", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: dark;
+}
+html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+[hidden] { display: none !important; }   /* .panel, .ritual and .nogl set display: grid, which would beat the hidden attribute */
+body { font-family: var(--font-data); color: var(--hud); }
+canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; touch-action: none; }
+canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.hud { position: fixed; font-size: 12px; line-height: 1.45; pointer-events: none; white-space: pre; }
+#hud-bl { left: 16px; bottom: calc(16px + 44px + 10px + env(safe-area-inset-bottom, 0px)); }
+#hud-tr { right: 12px; top: 10px; color: var(--gold); }
+#hud-tl { left: 12px; top: 10px; color: var(--rec); }
+
+.menu-btn {
+  position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer;
+  background: var(--card); border: 1px solid var(--edge); border-radius: 12px; color: var(--ink);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.menu-btn:hover { border-color: var(--ink-dim); }
+.menu-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.menu-btn .bars { position: relative; width: 18px; height: 12px; }
+.menu-btn .bars span {
+  position: absolute; left: 0; width: 100%; height: 2px; border-radius: 2px; background: currentColor;
+  transition: transform .2s ease, opacity .2s ease, top .2s ease;
+}
+.menu-btn .bars span:nth-child(1) { top: 0; }
+.menu-btn .bars span:nth-child(2) { top: 5px; }
+.menu-btn .bars span:nth-child(3) { top: 10px; }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(1) { top: 5px; transform: rotate(45deg); }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(2) { opacity: 0; }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(3) { top: 5px; transform: rotate(-45deg); }
+@media (prefers-reduced-motion: reduce) { .menu-btn .bars span { transition: none; } }
+
+.panel, .ritual {
+  display: grid; gap: 10px; padding: 14px;
+  background: var(--card); border: 1px solid var(--edge); border-radius: 12px; color: var(--ink);
+  font-family: var(--font-display);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.panel {
+  position: fixed; left: 16px; bottom: calc(16px + 44px + 8px + env(safe-area-inset-bottom, 0px));
+  max-height: calc(100% - 100px); overflow-y: auto;
+  width: min(330px, calc(100% - 32px));
+}
+.panel h1, .ritual h2 { margin: 0; font-size: .95rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.field { display: grid; gap: 4px; }
+.field-label, .row label { font-family: var(--font-data); font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-dim); }
+.row { display: grid; grid-template-columns: 82px 1fr 64px; align-items: center; gap: 8px; }
+.row input[type="range"] { width: 100%; accent-color: var(--accent); min-width: 0; }
+.row output { font-family: var(--font-data); font-size: .72rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.panel input:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; border: 1px solid var(--edge); border-radius: 8px; background: rgba(255, 255, 255, .04); }
+.seg button {
+  font: 500 .8rem/1 var(--font-display); color: var(--ink-dim);
+  background: transparent; border: 0; border-radius: 6px; padding: 7px 6px; cursor: pointer;
+}
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { color: var(--bg); background: var(--accent); }
+.note { margin: 0; font-family: var(--font-data); font-size: .66rem; line-height: 1.5; color: var(--ink-dim); }
+
+/* the "float my own" card: the four steps of the ritual */
+.ritual {
+  position: fixed; left: 50%; top: 14px; transform: translateX(-50%);
+  width: min(400px, calc(100% - 32px));
+}
+.steps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; font-family: var(--font-data); font-size: .64rem; letter-spacing: .05em; text-transform: uppercase; }
+.steps span { padding: 4px 0 5px; border-bottom: 2px solid var(--edge); color: var(--ink-dim); text-align: center; }
+.steps span.on { color: var(--ink); border-color: var(--accent); }
+.steps span.done { color: var(--ink-dim); border-color: rgba(255, 166, 60, .45); }
+.ritual p { margin: 0; font-family: var(--font-data); font-size: .74rem; line-height: 1.55; color: var(--ink-dim); }
+.bar { height: 8px; border-radius: 8px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.bar span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff8a2a, #ffd27a); }
+.actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.btn {
+  font: 700 .82rem/1 var(--font-display); letter-spacing: .03em; color: var(--bg); background: var(--accent);
+  border: 0; border-radius: 8px; padding: 11px 12px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.btn.ghost { color: var(--ink-dim); background: transparent; border: 1px solid var(--edge); }
+.btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+@media (max-width: 480px) {
+  .panel { width: calc(100% - 32px); gap: 8px; padding: 12px; }
+  .ritual { top: 56px; gap: 8px; padding: 12px; }
+}
+
+.hint {
+  position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  margin: 0; max-width: calc(100% - 92px); text-align: right;
+  font-family: var(--font-data); font-size: .7rem; letter-spacing: .04em; color: var(--ink-dim);
+  pointer-events: none; transition: opacity .6s ease;
+}
+.hint.gone { opacity: 0; }
+
+.nogl {
+  position: fixed; inset: 0; display: grid; place-items: center; padding: 16px;
+  text-align: center; color: var(--ink-dim); font-size: .95rem;
+}
+
+/* visit counter (functions/api/visits.js); hidden when the counter cannot be reached */
+.visits {
+  position: fixed; z-index: 20; pointer-events: none;
+  padding: 6px 12px; border-radius: 999px; font: 500 .76rem/1.2 system-ui, sans-serif;
+  color: rgba(255,255,255,.78); background: rgba(10,14,24,.55); border: 1px solid rgba(255,255,255,.14);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font-variant-numeric: tabular-nums;
+}
+.visits { left: 16px; top: 16px; }
+@media (max-width: 520px) { .visits { font-size: .7rem; padding: 4px 10px; } }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="A river on the full-moon night of Loy Krathong, drawn in coloured ASCII letters: krathongs with lit candles drift away on the water, paper lanterns rise into the sky, fireworks burst over the far bank with its trees, two golden chedis and village lights, and lotus pads float at the edges. Click the river to float a krathong."></canvas>
+<div class="visits" id="visits" hidden></div>
+<div class="hud" id="hud-tl"></div>
+<div class="hud" id="hud-tr"></div>
+<div class="hud" id="hud-bl"></div>
+
+<button class="menu-btn" id="menu" type="button" aria-label="Settings" aria-expanded="false" aria-controls="panel">
+  <span class="bars" aria-hidden="true"><span></span><span></span><span></span></span>
+</button>
+
+<form class="panel" id="panel" autocomplete="off" hidden>
+  <h1>ASCII Loy Krathong</h1>
+  <div class="field">
+    <span class="field-label" id="flower-label">Flowers</span>
+    <div class="seg" role="group" aria-labelledby="flower-label">
+      <button type="button" data-flower="0" aria-pressed="true">Lotus</button>
+      <button type="button" data-flower="1" aria-pressed="false">Jasmine</button>
+      <button type="button" data-flower="2" aria-pressed="false">Marigold</button>
+      <button type="button" data-flower="3" aria-pressed="false">Orchid</button>
+    </div>
+  </div>
+  <div class="field">
+    <span class="field-label" id="act-label">On the river</span>
+    <div class="seg" role="group" aria-labelledby="act-label">
+      <button type="button" id="own">Float my own</button>
+      <button type="button" id="lantern">Lantern</button>
+      <button type="button" id="fw">Fireworks</button>
+    </div>
+  </div>
+  <div class="row"><label for="cell">Cell size</label><input id="cell" type="range" min="0" max="4" step="1" value="1"><output for="cell" id="cell-v">5 px</output></div>
+  <div class="field">
+    <span class="field-label" id="cap-label">Capture</span>
+    <div class="seg" role="group" aria-labelledby="cap-label">
+      <button type="button" id="shot">Screenshot</button>
+      <button type="button" id="rec" aria-pressed="false">Record</button>
+    </div>
+  </div>
+  <p class="note">Click the river: float a krathong there. Keys: 1-4 flowers · T float my own · L lantern · F fireworks · H cell size · S screenshot · V record · Space pause · R restart.</p>
+</form>
+
+<section class="ritual" id="ritual" aria-label="Float my own krathong" hidden>
+  <div class="steps" aria-hidden="true">
+    <span data-step="prepare">1 Prepare</span><span data-step="light">2 Light</span><span data-step="wish">3 Wish</span><span data-step="letgo">4 Let go</span>
+  </div>
+  <h2 id="r-title"></h2>
+  <p id="r-text" aria-live="polite"></p>
+  <div class="seg" id="r-flowers" role="group" aria-label="Flowers">
+    <button type="button" data-rflower="0">Lotus</button>
+    <button type="button" data-rflower="1">Jasmine</button>
+    <button type="button" data-rflower="2">Marigold</button>
+    <button type="button" data-rflower="3">Orchid</button>
+  </div>
+  <div class="seg" id="r-offer" role="group" aria-label="Offerings">
+    <button type="button" data-offer="coin" aria-pressed="false">A coin</button>
+    <button type="button" data-offer="hair" aria-pressed="false">A lock of hair</button>
+  </div>
+  <div class="bar" id="r-bar" role="progressbar" aria-label="Wish" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+  <div class="actions">
+    <button type="button" class="btn" id="r-main"></button>
+    <button type="button" class="btn ghost" id="r-alt"></button>
+  </div>
+</section>
+
+<p class="hint" id="hint">Click the river to float a krathong</p>
+
+<div class="nogl" id="nogl" hidden>This page needs WebGL. Turn on hardware acceleration in your browser, then reload.</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+// SIM-START: the simulation. Plain JavaScript (no THREE, no DOM), so checks/sim-check.mjs can cut it out and run it.
+// The Python terminal version ports this block line for line; keep the two in step. The view is WORLD_H units
+// tall with y up from the bottom edge; x runs across and the layout scales with the view's width.
+const TAU = Math.PI * 2;
+const WORLD_H = 60;
+const WATER_TOP = 34, BANK_Y = 35.4;     // the far bank's waterline, and the ground the chedis stand on
+const FLOWERS = ['lotus', 'jasmine', 'marigold', 'orchid'];
+const PETALS = [[[1.0, 0.46, 0.64], [1.0, 0.84, 0.9]], [[0.97, 0.97, 0.9], [0.5, 0.72, 0.4]],
+                [[1.0, 0.46, 0.05], [1.0, 0.74, 0.16]], [[0.66, 0.3, 0.92], [0.96, 0.7, 1.0]]];
+const KR_SIZE = 8, KR_SPEED = 1, KR_TARGET = 22, KR_MAX = 50, KR_GAP = [0.8, 2.6], KR_GONE = 33.2;
+const MAX_LANTERNS = 80, LANTERN_GAP = [0.4, 1.2], N_LANTERNS = 26;
+const FW_GAP = [5, 10], FW_FIRST = [2, 4], SPARKS_PER_SHELL = 90, RING_SPARKS = 64, MAX_SPARKS = 3000, FLASH_LIFE = 0.9;
+const LET_GO_SHOW = 7;                   // shells that go up when you let your own krathong go
+const FW_KINDS = ['peony', 'ring', 'willow'];
+const FW_COLS = [[1.0, 0.78, 0.3], [1.0, 0.32, 0.25], [0.45, 1.0, 0.55], [0.62, 0.76, 1.0], [1.0, 0.45, 0.82], [0.8, 0.55, 1.0]];
+const WISH_TIME = 3, WISH_GRACE = 0.7;   // seconds of holding to make a wish; how long one key press counts as holding
+const RIPPLE_LIFE = 2.6, MAX_RIPPLES = 24;
+const N_STARS = 240, N_VILLAGE = 60, N_SPARKLES = 420, N_PADS = 16, N_REEDS = 70;
+const LEAF_SIDE = [0.07, 0.24, 0.07], LEAF_TOP = [0.14, 0.4, 0.12], LEAF_PLEAT = [0.2, 0.52, 0.16], LEAF_EDGE = [0.1, 0.3, 0.08];
+const CANDLE = [0.92, 0.86, 0.68], STICK = [0.34, 0.19, 0.08], EMBER = [1.0, 0.28, 0.06];
+
+function rng(seed) {
+  let a = seed >>> 0;
+  const r = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  r.uniform = (lo, hi) => lo + (hi - lo) * r();
+  return r;
+}
+function hash2(x, y) {
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const dk = (y) => clamp(1 - y / 38, 0.1, 1);   // perspective scale on the water: 1 at the bottom edge, small at the far bank
+
+// ---- the far bank: the same maths as the river shader and the terminal version's static cells
+function bankTop(x) { return 35 + 0.45 * vnoise(x * 0.3, 2); }
+function treeTop(x) { return 36 + 4.6 * vnoise(x * 0.13, 5) + 1.4 * vnoise(x * 0.5, 9); }
+// Half-width of a chedi at height rel (0 at its foot, 1 at the tip of the spire), H units tall; -1 outside it.
+function chediW(rel, H) {
+  if (rel < 0 || rel > 1) return -1;
+  if (rel < 0.04) return 0.44 * H;                                            // three square terraces
+  if (rel < 0.08) return 0.38 * H;
+  if (rel < 0.12) return 0.32 * H;
+  if (rel < 0.21) return H * (0.29 - 0.025 * Math.floor((rel - 0.12) / 0.03));   // three stacked rings
+  if (rel < 0.5) { const q = (rel - 0.21) / 0.29; return H * (0.27 - 0.08 * q * q) * Math.sqrt(1 - 0.8 * q * q); }   // the bell
+  if (rel < 0.55) return 0.07 * H;                                            // the box on top of the bell
+  const q = (rel - 0.55) / 0.45;
+  return H * (0.04 * (1 - q) + 0.003) * ((q * 14) % 1 < 0.3 ? 1.5 : 1);       // the thin ringed spire
+}
+// The floodlit shade of a chedi at (x, y): 0 outside both, else gold, bright on the side facing the moon and dark
+// on the other, with a sheen on the bell and a dark line under each terrace and ring.
+function chediAt(L, x, y) {
+  for (const [cx, H] of L.chedis) {
+    const rel = (y - BANK_Y) / H, w = chediW(rel, H);
+    if (w > 0 && Math.abs(x - cx) < w) {
+      const u = (x - cx) / w;
+      let g = 0.22 + 0.78 * Math.pow(0.5 + 0.5 * u, 1.4);
+      if (rel >= 0.21 && rel < 0.5) g += 0.35 * Math.exp(-(u - 0.4) * (u - 0.4) / 0.05);
+      const e = rel < 0.12 ? (rel / 0.04) % 1 : rel < 0.21 ? ((rel - 0.12) / 0.03) % 1 : -1;
+      if (e >= 0 && e < 0.2) g *= 0.5;
+      if (rel >= 0.55 && ((rel - 0.55) / 0.45 * 14) % 1 < 0.3) g *= 1.25;
+      return g;
+    }
+  }
+  return 0;
+}
+function layout(W) {
+  return {
+    W,
+    moon: [0.76 * W, 49, 3.6],                  // x, y, radius
+    chedis: [[0.2 * W, 17], [0.3 * W, 11.5]],    // centre x, height; both stand on the bank at BANK_Y
+    village: [0.36 * W, 0.98 * W],               // the stretch of bank with village lights
+  };
+}
+
+function makeKr(sim, x, y, flower, vx) {
+  const sp = sim.r.uniform(0.75, 1.25), ph = sim.r() * TAU;
+  return { id: sim.nextId++, x, y, flower, vx, sp, ph, lit: true, coin: false, hair: false, own: false, held: false, big: 1 };
+}
+function makeSim(aspect, seed = 1, flower = 'lotus') {
+  const Wu = WORLD_H * aspect;
+  const sim = { seed, Wu, Hu: WORLD_H, t: 0, r: rng(seed * 977 + 13), L: layout(Wu), flower: Math.max(0, FLOWERS.indexOf(flower)),
+                krathongs: [], lanterns: [], shells: [], sparks: [], queue: [], ripples: [],
+                flashes: [], stars: [], village: [], sparkles: [], pads: [], reeds: [], nextId: 0, krT: 0, lanT: 0, fwT: 0,
+                ritual: { stage: 'off', hold: 0, held: false, grace: 0 }, mine: null, note: '' };
+  const r = sim.r, [mx, my, mr] = sim.L.moon;
+  while (sim.stars.length < N_STARS) {
+    const x = r() * Wu, y = r.uniform(37, WORLD_H), z = r(), ph = r() * TAU;
+    if (Math.hypot(x - mx, y - my) < mr + 1.5 || y < treeTop(x) + 0.6 || chediAt(sim.L, x, y) > 0) continue;
+    sim.stars.push({ x, y, z, ph });
+  }
+  for (let i = 0; i < N_VILLAGE; i++) {
+    const x = r.uniform(sim.L.village[0], sim.L.village[1]), y = r.uniform(35.2, 36.5), ph = r() * TAU, warm = r();
+    sim.village.push({ x, y, ph, warm });
+  }
+  for (let i = 0; i < N_SPARKLES; i++) {
+    const y = r.uniform(2, WATER_TOP - 0.5), u = r(), ph = r() * TAU, sp = r.uniform(0.6, 2.2);
+    const x = i % 2 ? u * Wu : mx + (u - 0.5) * (5 + 0.9 * (WATER_TOP - y));   // half of them gather under the moon
+    sim.sparkles.push({ x, y, ph, sp });
+  }
+  for (let i = 0; i < N_PADS; i++) {
+    const left = r() < 0.5, y = r.uniform(2.5, 31), e = r.uniform(0, 0.13) * Wu, size = r.uniform(0.7, 1.25), rot = r() * TAU, bloom = r() < 0.35;
+    sim.pads.push({ x: left ? e : Wu - e, y, rad: 2.2 * dk(y) * size, rot, bloom });
+  }
+  for (let i = 0; i < N_REEDS; i++) {
+    const left = i < N_REEDS / 2, e = r.uniform(-1, 0.11 * Wu), h = r.uniform(3, 9) * (1 - 0.5 * Math.max(0, e) / (0.11 * Wu));
+    const bend = r.uniform(-0.25, 0.25) + (left ? 0.12 : -0.12), cat = r() < 0.2;
+    sim.reeds.push({ x: left ? e : Wu - e, h, bend, cat });
+  }
+  for (let i = 0; i < KR_TARGET; i++) {
+    const x = r.uniform(0.1, 0.9) * Wu, y = r.uniform(3, 29), fl = Math.floor(r() * 4), vx = r.uniform(-0.35, 0.35);
+    sim.krathongs.push(makeKr(sim, x, y, fl, vx));
+  }
+  for (let i = 0; i < N_LANTERNS; i++) {
+    const x = r() * Wu, y = r.uniform(38, 58), s0 = r.uniform(0.4, 0.75), age = r.uniform(0, 20), ph = r() * TAU;
+    sim.lanterns.push({ x, y, s0, decay: 0.02, age, ph });
+  }
+  sim.krT = r.uniform(KR_GAP[0], KR_GAP[1]);
+  sim.lanT = r.uniform(0.5, 2);
+  sim.fwT = r.uniform(FW_FIRST[0], FW_FIRST[1]);
+  return sim;
+}
+
+// A new krathong is placed at the river's left or right edge, from near the viewer to mid-river, and pushed
+// gently toward the middle.
+function spawnEdge(sim) {
+  const r = sim.r, left = r() < 0.5, y = r.uniform(1.5, 16);
+  const x = left ? r.uniform(0.02, 0.2) * sim.Wu : r.uniform(0.8, 0.98) * sim.Wu;
+  const fl = Math.floor(r() * 4), vx = (left ? 1 : -1) * r.uniform(0.15, 0.6);
+  sim.krathongs.push(makeKr(sim, x, y, fl, vx));
+}
+function addRipple(sim, x, y) {
+  sim.ripples.push({ x, y, age: 0 });
+  if (sim.ripples.length > MAX_RIPPLES) sim.ripples.shift();
+}
+// Every krathong only drifts away from the viewer: further up the view, slower with distance, dimming and sinking
+// into the dark near the far bank. None ever comes back.
+function stepKrathongs(sim, dt) {
+  for (const k of sim.krathongs) {
+    if (k.held) continue;
+    const d = dk(k.y);
+    k.y += KR_SPEED * k.sp * d * dt;
+    k.x += (k.vx + 0.2 * Math.sin(sim.t * 0.3 + k.ph)) * d * dt;
+    k.big += (1 - k.big) * Math.min(1, dt * 0.35);
+  }
+  sim.krathongs = sim.krathongs.filter((k) => k.y < KR_GONE && k.x > -8 && k.x < sim.Wu + 8);
+  if (sim.mine && sim.ritual.stage === 'away' && !sim.krathongs.includes(sim.mine)) {
+    sim.mine = null;
+    sim.ritual.stage = 'off';
+    sim.note = 'your krathong floated out of sight';
+  }
+  sim.krT -= dt;
+  if (sim.krT <= 0) {
+    sim.krT = sim.r.uniform(KR_GAP[0], KR_GAP[1]);
+    if (sim.krathongs.filter((k) => !k.own).length < KR_TARGET) spawnEdge(sim);
+  }
+}
+// A lantern's size: it shrinks with age and with height as it rises away.
+const lanternS = (l) => l.s0 * Math.exp(-l.decay * l.age) * clamp(1.3 - 0.024 * (l.y - WATER_TOP), 0.5, 1.3);
+function stepLanterns(sim, dt) {
+  for (const l of sim.lanterns) {
+    l.age += dt;
+    const s = lanternS(l);
+    l.y += (0.35 + 1.1 * s) * dt;
+    l.x += (0.12 + 0.3 * Math.cos(l.ph) + 0.35 * Math.sin(l.age * 0.5 + l.ph)) * dt;   // each drifts its own way
+  }
+  sim.lanterns = sim.lanterns.filter((l) => lanternS(l) > 0.05 && l.y < WORLD_H + 3 && l.x > -3 && l.x < sim.Wu + 3);
+  sim.lanT -= dt;
+  if (sim.lanT <= 0) {                        // now and then a lantern goes up from the far bank
+    const r = sim.r;
+    sim.lanT = r.uniform(LANTERN_GAP[0], LANTERN_GAP[1]);
+    if (sim.lanterns.length < MAX_LANTERNS - 10) {
+      const x = r.uniform(0.03, 0.95) * sim.Wu, s0 = r.uniform(0.45, 0.8), ph = r() * TAU;
+      sim.lanterns.push({ x, y: BANK_Y + 0.5, s0, decay: 0.02, age: 0, ph });
+    }
+  }
+}
+function launchLantern(sim) {
+  if (sim.lanterns.length >= MAX_LANTERNS) return 'the sky is full of lanterns';
+  const x = 0.5 * sim.Wu + sim.r.uniform(-5, 5), ph = sim.r() * TAU;
+  sim.lanterns.push({ x, y: 4, s0: 1.6, decay: 0.09, age: 0, ph });
+  return 'a lantern rises';
+}
+function fireworks(sim, n) {
+  for (let i = 0; i < n; i++) sim.queue.push(i * 0.45);
+  return n === 1 ? 'a firework goes up' : `${n} fireworks go up`;
+}
+function launchShell(sim) {
+  const r = sim.r, x = r.uniform(0.1, 0.9) * sim.Wu, apex = r.uniform(45, 55), col = Math.floor(r() * FW_COLS.length), vx = r.uniform(-1, 1);
+  const kind = Math.floor(r() * FW_KINDS.length);
+  sim.shells.push({ x, y: BANK_Y + 0.5, vy: (apex - BANK_Y) / 1.3, apex, col, vx, kind });
+}
+// Three kinds of burst: a peony (a filled ball in two colours), a ring, and a gold willow whose long trails droop.
+function burst(sim, s) {
+  const r = sim.r, alt = r() < 0.5 ? Math.floor(r() * FW_COLS.length) : s.col;
+  const n = s.kind === 1 ? RING_SPARKS : SPARKS_PER_SHELL;
+  for (let i = 0; i < n; i++) {
+    const a = TAU * i / n + r() * 0.12;
+    let sp, life, col;
+    if (s.kind === 0) { sp = r.uniform(4, 12); life = r.uniform(1.8, 2.8); col = i % 2 ? alt : s.col; }
+    else if (s.kind === 1) { sp = r.uniform(10.5, 11.5); life = r.uniform(1.6, 2.2); col = s.col; }
+    else { sp = r.uniform(5, 9); life = r.uniform(3.2, 4.4); col = 0; }
+    sim.sparks.push({ x: s.x, y: s.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life, col, kind: s.kind });
+  }
+  sim.flashes.push({ x: s.x, y: s.y, col: s.col, age: 0 });
+  while (sim.sparks.length > MAX_SPARKS) sim.sparks.shift();
+}
+function stepFireworks(sim, dt) {
+  for (let i = 0; i < sim.queue.length; i++) sim.queue[i] -= dt;
+  const due = sim.queue.filter((q) => q <= 0).length;
+  sim.queue = sim.queue.filter((q) => q > 0);
+  for (let i = 0; i < due; i++) launchShell(sim);
+  const keep = [];
+  for (const s of sim.shells) {
+    s.y += s.vy * dt;
+    s.x += s.vx * dt;
+    if (s.y >= s.apex) burst(sim, s);
+    else keep.push(s);
+  }
+  sim.shells = keep;
+  const drag = Math.exp(-1.3 * dt), dragW = Math.exp(-1.0 * dt);
+  for (const p of sim.sparks) {
+    const dr = p.kind === 2 ? dragW : drag;
+    p.vx *= dr;
+    p.vy = p.vy * dr - (p.kind === 2 ? 2.4 : 3.2) * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.age += dt;
+  }
+  sim.sparks = sim.sparks.filter((p) => p.age < p.life && p.y > WATER_TOP);   // a spark that reaches the river goes out
+  for (const f of sim.flashes) f.age += dt;
+  sim.flashes = sim.flashes.filter((f) => f.age < FLASH_LIFE);
+  sim.fwT -= dt;
+  if (sim.fwT <= 0) {
+    sim.fwT = sim.r.uniform(FW_GAP[0], FW_GAP[1]);
+    fireworks(sim, 1 + Math.floor(sim.r() * 3));
+  }
+}
+function stepRipples(sim, dt) {
+  for (const p of sim.ripples) p.age += dt;
+  sim.ripples = sim.ripples.filter((p) => p.age < RIPPLE_LIFE);
+}
+
+// ---- float my own: prepare -> light -> wish -> let go -> away (then off once it is out of sight)
+function toggleRitual(sim) {
+  const R = sim.ritual;
+  if (R.stage === 'prepare' || R.stage === 'light' || R.stage === 'wish' || R.stage === 'letgo') {
+    sim.krathongs = sim.krathongs.filter((k) => k !== sim.mine);
+    sim.mine = null;
+    R.stage = 'off'; R.hold = 0; R.held = false; R.grace = 0;
+    return 'you put your krathong down';
+  }
+  const m = makeKr(sim, 0.5 * sim.Wu, 6.5, sim.flower, 0);
+  m.lit = false; m.own = true; m.held = true; m.big = 1.8;
+  sim.krathongs.push(m);
+  sim.mine = m;
+  R.stage = 'prepare'; R.hold = 0; R.held = false; R.grace = 0;
+  return 'prepare your krathong';
+}
+function setFlower(sim, i) {
+  if (i < 0 || i >= FLOWERS.length) return 'no such flower';
+  sim.flower = i;
+  if (sim.mine && sim.ritual.stage === 'prepare') sim.mine.flower = i;
+  return `${FLOWERS[i]} flowers`;
+}
+function toggleOffering(sim, which) {
+  if (sim.ritual.stage !== 'prepare') return 'offerings go in while you prepare';
+  const m = sim.mine;
+  m[which] = !m[which];
+  return `${which === 'coin' ? 'a coin' : 'a lock of hair'} ${m[which] ? 'added' : 'taken out'}`;
+}
+function advance(sim) {
+  const R = sim.ritual;
+  if (R.stage === 'prepare') { R.stage = 'light'; return 'now light the candle'; }
+  if (R.stage === 'light') { sim.mine.lit = true; R.stage = 'wish'; return 'the candle and incense are lit'; }
+  if (R.stage === 'wish') return 'hold to make your wish';
+  if (R.stage === 'letgo') return letGo(sim, 0, 1);
+  return toggleRitual(sim);
+}
+// Holding: the page passes press and release; the terminal sees only key repeats, so each one counts for WISH_GRACE s.
+function holdWish(sim, on) {
+  const R = sim.ritual;
+  if (R.stage !== 'wish') return;
+  R.held = on;
+  if (!on && R.hold < 1) R.hold = 0;          // let go early and nothing happens
+}
+function pulseWish(sim) {
+  if (sim.ritual.stage === 'wish') sim.ritual.grace = WISH_GRACE;
+}
+function stepRitual(sim, dt) {
+  const R = sim.ritual;
+  if (R.stage !== 'wish') return;
+  if (R.held || R.grace > 0) R.hold = Math.min(1, R.hold + dt / WISH_TIME);
+  else R.hold = Math.max(0, R.hold - dt * 1.5);
+  R.grace = Math.max(0, R.grace - dt);
+  if (R.hold >= 1) { R.stage = 'letgo'; R.held = false; R.grace = 0; }
+}
+// A swipe in any direction, even toward you, gives the krathong to the river; it only ever floats away.
+function letGo(sim, dx, dy) {
+  if (sim.ritual.stage !== 'letgo') return 'nothing to let go yet';
+  const m = sim.mine, d = Math.hypot(dx, dy);
+  m.vx = d > 1e-9 ? clamp(dx / d, -0.7, 0.7) : 0;
+  m.sp = 1.6;
+  m.held = false;
+  sim.ritual.stage = 'away';
+  addRipple(sim, m.x, m.y);
+  fireworks(sim, LET_GO_SHOW);
+  return 'your krathong floats away';
+}
+
+function stepSim(sim, dt) {
+  sim.t += dt;
+  stepRitual(sim, dt);
+  stepKrathongs(sim, dt);
+  stepLanterns(sim, dt);
+  stepFireworks(sim, dt);
+  stepRipples(sim, dt);
+}
+// A click at (x, y): during the ritual it lets your krathong go toward the click; otherwise it floats a new one there.
+function poke(sim, x, y) {
+  const st = sim.ritual.stage;
+  if (st === 'letgo') return letGo(sim, x - sim.mine.x, y - sim.mine.y);
+  if (st === 'prepare' || st === 'light' || st === 'wish') return 'finish your krathong first';
+  if (y >= WATER_TOP - 2 || y < 0.8) return 'click the river to float a krathong';
+  if (sim.krathongs.length >= KR_MAX) return 'the river is full';
+  sim.krathongs.push(makeKr(sim, x, y, sim.flower, 0));
+  addRipple(sim, x, y);
+  return `a ${FLOWERS[sim.flower]} krathong floats from here`;
+}
+
+function ritualText(sim) {
+  const R = sim.ritual, m = sim.mine;
+  if (R.stage === 'prepare') {
+    const off = [m.coin ? 'coin' : '', m.hair ? 'hair' : ''].filter((s) => s).join(' + ');
+    return `your krathong: prepare (${off || 'no offerings'})`;
+  }
+  if (R.stage === 'light') return 'your krathong: light the candle';
+  if (R.stage === 'wish') return `your krathong: wish ${Math.floor(R.hold * 100)}%`;
+  if (R.stage === 'letgo') return 'your krathong: let it go';
+  if (R.stage === 'away') return 'your krathong floats away';
+  return `next fireworks in ${Math.ceil(Math.max(0, sim.fwT))} s`;
+}
+function statusText(sim) {
+  return `loy krathong · ${FLOWERS[sim.flower]} · krathongs ${sim.krathongs.length} · lanterns ${sim.lanterns.length} · ${ritualText(sim)}`;
+}
+
+// ---- drawing as points: push(x, y, r, g, b, size, layer). Layers, back to front: 0 lights on the sky and water
+// (stars, village lights, moon glints, sparkles, reflections, ripples; brightest wins), 1 lotus pads (static),
+// 2 krathongs and incense smoke, 3 reeds at the near corners (static), 4 lanterns and fireworks (round; brightest wins),
+// 5 soft additive glow.
+function emitPads(sim, push) {
+  for (const p of sim.pads) {
+    const d = dk(p.y), rx = p.rad, ry = p.rad * (0.22 + 0.22 * d), st = Math.max(0.12, 0.13 * rx);
+    const nx = Math.ceil(rx / st), ny = Math.ceil(ry / st);
+    for (let j = -ny; j <= ny; j++) {
+      for (let i = -nx; i <= nx; i++) {
+        const u = i * st / rx, v = j * st / ry, rr = u * u + v * v;
+        if (rr >= 1) continue;
+        const a = Math.atan2(v, u);
+        if (Math.cos(a - p.rot) > 0.96 && rr > 0.04) continue;                 // the notch
+        let c = rr > 0.7 ? [0.1, 0.27, 0.09] : Math.cos((a - p.rot) * 9) > 0.9 ? [0.09, 0.23, 0.08] : [0.05, 0.16, 0.06];
+        const f = u > 0.2 && v > 0 ? 1.3 : 1;                                   // a moonlit sheen on the far right side
+        push(p.x + i * st, p.y + j * st, c[0] * f, c[1] * f, c[2] * f, st * 1.3, 1);
+      }
+    }
+    if (p.bloom) {                                                              // a lotus bud standing on the pad
+      const nb = Math.ceil(0.6 * rx / st);
+      for (let j = 0; j <= nb; j++) {
+        const t = j / (nb + 1), w = 0.26 * rx * (1 - t * t), nw = Math.floor(w / st);
+        for (let i = -nw; i <= nw; i++) {
+          push(p.x + 0.15 * rx + i * st, p.y + 0.1 * ry + j * st, 0.85 + 0.15 * t, 0.36 + 0.4 * t, 0.52 + 0.3 * t, st * 1.3, 1);
+        }
+      }
+    }
+  }
+}
+function emitReeds(sim, push) {
+  for (const b of sim.reeds) {
+    const n = Math.ceil(b.h / 0.25);
+    for (let j = 0; j <= n; j++) {
+      const t = j / n, rim = j % 3 === 0 ? 1.6 : 1;
+      push(b.x + b.bend * b.h * t * t, -0.5 + b.h * t, 0.04 * rim, 0.1 * rim, 0.055 * rim, 0.5 * (1 - 0.65 * t), 3);
+    }
+    if (b.cat) {                                                                // a cattail's brown head
+      for (let j = 0; j < 6; j++) {
+        const t = 0.7 + j * 0.035;
+        push(b.x + b.bend * b.h * t * t, -0.5 + b.h * t, 0.2, 0.11, 0.05, 0.6, 3);
+      }
+    }
+  }
+}
+// The parts that never move, uploaded once per layout.
+function emitStatic(sim, push) {
+  emitPads(sim, push);
+  emitReeds(sim, push);
+}
+
+function emitSky(sim, push) {
+  for (const s of sim.stars) {
+    const tw = 0.6 + 0.4 * Math.sin(sim.t * (0.7 + 1.8 * s.z) + s.ph), k = (0.12 + 0.6 * s.z * s.z) * tw;
+    push(s.x, s.y, 0.78 * k, 0.82 * k, 1.0 * k, 0.22 + 0.2 * s.z, 0);
+  }
+  for (const [cx, H] of sim.L.chedis) {                                        // small lights along the terraces, and the tip
+    for (const rel of [0.04, 0.08, 0.12]) {
+      const w = chediW(rel - 0.001, H), y = BANK_Y + rel * H, n = Math.max(2, Math.round(2 * w / 0.9));
+      for (let i = 0; i <= n; i++) {
+        const k = 0.65 + 0.35 * Math.sin(sim.t * 3 + i * 1.3 + rel * 40);
+        push(cx - w + 2 * w * i / n, y, 1.0 * k, 0.82 * k, 0.45 * k, 0.3, 0);
+      }
+    }
+    const k = 0.7 + 0.3 * Math.sin(sim.t * 2 + cx);
+    push(cx, BANK_Y + H + 0.3, k, 0.9 * k, 0.6 * k, 0.4, 0);
+    push(cx, BANK_Y + H + 0.3, 0.2 * k, 0.15 * k, 0.05 * k, 2, 5);
+  }
+  for (let i = 0; i < sim.village.length; i++) {                               // village lights that twinkle
+    const v = sim.village[i], k = (0.5 + 0.5 * vnoise(sim.t * 1.5, i * 2.3)) * (0.75 + 0.25 * Math.sin(sim.t * (3 + 4 * v.warm) + v.ph));
+    const c = v.warm < 0.75 ? [1.0, 0.66, 0.3] : [0.85, 0.9, 1.0];
+    push(v.x, v.y, c[0] * k * 0.9, c[1] * k * 0.9, c[2] * k * 0.9, 0.38, 0);
+    const ry = 2 * WATER_TOP - v.y;                                             // its wavering reflection
+    for (let j = 0; j < 3; j++) {
+      const f = k * (0.4 - 0.1 * j);
+      push(v.x + 0.18 * Math.sin(sim.t * 2 + v.ph + j * 1.7), ry - 0.3 - j * 0.32, c[0] * f, c[1] * f, c[2] * f, 0.3, 0);
+    }
+    push(v.x, v.y, 0.22 * k, 0.13 * k, 0.05 * k, 2.4, 5);
+  }
+}
+function emitWater(sim, push) {
+  const mx = sim.L.moon[0];
+  for (const p of sim.sparkles) {
+    const b = Math.max(0, Math.sin(sim.t * p.sp + p.ph)), w = (p.x - mx) / (5 + 0.5 * (WATER_TOP - p.y));
+    const k = b * b * b * b * (0.25 + 0.75 * Math.exp(-w * w));
+    if (k < 0.04) continue;
+    const d = dk(p.y);
+    for (let i = -1; i <= 1; i++) push(p.x + i * 0.45 * d, p.y, 0.6 * k, 0.66 * k, 0.85 * k, 0.25 + 0.2 * d, 0);
+  }
+  let row = 0;
+  for (let y = WATER_TOP - 0.4; y > 1; row++) {                                // the moon's broken, shimmering path
+    const d = dk(y), spread = 1.8 + 0.5 * (WATER_TOP - y);
+    for (let seg = 0; seg < 2; seg++) {
+      const n = vnoise(sim.t * 0.8, row * 0.71 + seg * 17), m = vnoise(sim.t * 1.6 + 4, row * 1.3 + seg * 23);
+      const cx = mx + (n - 0.5) * spread * 1.5, len = (0.4 + 2.4 * m) * (0.5 + 0.5 * d) * (1 + 0.03 * (WATER_TOP - y));
+      const k = (0.3 + 0.7 * m * m) * (0.55 + 0.45 * y / WATER_TOP) * (seg ? 0.7 : 1), nl = Math.floor(2 * len / 0.35);
+      for (let j = 0; j <= nl; j++) push(cx - len + j * 0.35, y, 0.82 * k, 0.86 * k, 0.95 * k, 0.32 + 0.15 * d, 0);
+    }
+    y -= 0.25 + 0.6 * d;
+  }
+  for (const p of sim.ripples) {
+    const a = p.age / RIPPLE_LIFE, rad = (0.6 + 4 * a) * dk(p.y), k = (1 - a) * 0.55;
+    for (let j = 0; j < 36; j++) {
+      const ang = TAU * j / 36;
+      push(p.x + Math.cos(ang) * rad, p.y + Math.sin(ang) * rad * 0.32, 0.55 * k, 0.62 * k, 0.8 * k, 0.3, 0);
+    }
+  }
+}
+function emitKrathong(sim, k, push) {
+  const s = KR_SIZE * dk(k.y) * k.big, fade = 1 - ss(26, 32.5, k.y);
+  const x = k.x, y = k.y + 0.04 * s * Math.sin(sim.t * 1.3 + k.ph);
+  const st = Math.max(0.12, 0.05 * s), q = st / s, ps = st * 1.3;
+  const fl = 0.75 + 0.25 * vnoise(sim.t * 7, k.id * 3.1);
+  const thin = Math.min(ps, 0.12 + 0.03 * s);
+  const dot = (u, v, c, f, size = ps) => push(x + u * s, y + v * s, c[0] * f * fade, c[1] * f * fade, c[2] * f * fade, size, 2);
+  const pleats = (back) => {                                                    // banana leaf folded into pointed pleats
+    for (let p = 0; p < 13; p++) {
+      const a = Math.PI * (p + 0.5) / 13, pu = -0.46 * Math.cos(a), pv = 0.03 + (back ? 0.09 : -0.09) * Math.sin(a);
+      const h = back ? 0.24 : 0.17, nh = Math.ceil(h / q), nw = Math.ceil(0.05 / q);
+      for (let j = 0; j <= nh; j++) {
+        const hw = 0.05 * (1 - j / (nh + 1));
+        for (let i = -nw; i <= nw; i++) {
+          const u = i * q;
+          if (Math.abs(u) > hw) continue;
+          dot(pu + u, pv + j * q, Math.abs(u) > hw * 0.6 ? LEAF_EDGE : LEAF_PLEAT, back ? 0.7 : 1);
+        }
+      }
+    }
+  };
+  pleats(true);
+  const nb = Math.ceil(0.5 / q), mb = Math.ceil(0.12 / q);                     // the base, a slice of banana trunk
+  for (let j = -mb; j <= mb; j++) {
+    for (let i = -nb; i <= nb; i++) {
+      const u = i * q, w = j * q, e = (u / 0.5) * (u / 0.5) + (w / 0.12) * (w / 0.12);
+      if (e >= 1) continue;
+      if (w > 0) dot(u, w + 0.03, LEAF_TOP, 1);
+      else dot(u, w + 0.03, LEAF_SIDE, 0.65 + 0.35 * (w + 0.12) / 0.12);
+    }
+  }
+  const P = PETALS[k.flower], nf = Math.ceil(0.38 / q), mf = Math.ceil(0.34 / q);   // the dome of flowers
+  for (let j = 0; j <= mf; j++) {
+    for (let i = -nf; i <= nf; i++) {
+      const u = i * q, w = j * q, e = (u / 0.38) * (u / 0.38) + (w / 0.34) * (w / 0.34);
+      if (e >= 1) continue;
+      const h = hash2(Math.floor(u * 16 + 64), Math.floor(w * 16) + 97 * k.flower + 13 * k.id);
+      let c;
+      if (k.flower === 0) c = Math.floor(Math.atan2(w, u) / Math.PI * 7) % 2 ? P[0] : P[1];   // lotus: pointed petals
+      else if (k.flower === 1) c = h < 0.62 ? P[0] : P[1];                    // jasmine: small white flowers and buds
+      else if (k.flower === 2) c = hash2(Math.floor(u * 8 + 32), Math.floor(w * 8) + k.id) < 0.5 ? P[0] : P[1];   // marigold pom-poms
+      else c = h < 0.5 ? P[0] : h < 0.85 ? P[1] : [0.2, 0.42, 0.16];          // orchid sprays
+      if (e > 0.82 && k.flower !== 1) c = [c[0] * 0.75, c[1] * 0.75, c[2] * 0.75];
+      dot(u, w + 0.06, c, 0.6 + 0.4 * w / 0.34 + 0.15 * u);
+    }
+  }
+  pleats(false);
+  if (k.coin) {                                                                 // a coin for the river spirits
+    const n = Math.ceil(0.05 / q);
+    for (let j = -n; j <= n; j++) {
+      for (let i = -n; i <= n; i++) if (i * i + j * j <= n * n) dot(0.24 + i * q, 0.08 + j * q * 0.6, [1.0, 0.8, 0.3], 1, thin);
+    }
+  }
+  if (k.hair) {                                                                 // a lock of hair tied with red thread
+    for (let j = 0; j < 12; j++) {
+      const a = j / 11 * Math.PI * 1.6;
+      dot(-0.25 + 0.05 * Math.cos(a), 0.08 + 0.035 * Math.sin(a) + j * 0.004, [0.05, 0.04, 0.04], 1, thin);
+    }
+    dot(-0.25, 0.09, [0.95, 0.1, 0.08], 1, thin);
+  }
+  const nc = Math.ceil(0.26 / q), cw = Math.floor(0.025 / q);                  // the candle
+  for (let j = 0; j <= nc; j++) {
+    for (let i = -cw; i <= cw; i++) dot(i * q, 0.38 + j * q, CANDLE, 0.85 + 0.15 * j / nc);
+  }
+  const sticks = [[-0.14, -0.22], [-0.09, -0.08], [0.11, 0.2]];               // three incense sticks: base u, lean
+  const ns = Math.ceil(0.38 / q);
+  for (const [u0, lean] of sticks) {
+    for (let j = 0; j <= ns; j++) dot(u0 + j * q * lean, 0.32 + j * q, STICK, 1, thin);
+    if (k.lit) dot(u0 + ns * q * lean, 0.32 + (ns + 1) * q, EMBER, fl * 1.2, thin * 1.3);
+  }
+  if (k.lit) {
+    const nfl = Math.ceil(0.17 * fl / q);                                       // the flame
+    for (let j = 0; j <= nfl; j++) {
+      const t = j / (nfl + 1);
+      dot(0, 0.66 + j * q, [1.0, 0.95 - 0.35 * t, 0.7 - 0.55 * t], 1.25, Math.max(thin, ps * (1 - t)));
+    }
+    push(x, y + 0.7 * s, 0.5 * fl * fade, 0.3 * fl * fade, 0.1 * fl * fade, 0.8 + 0.45 * s, 5);
+    push(x, y + 0.72 * s, 0.5 * fl * fade, 0.4 * fl * fade, 0.18 * fl * fade, 0.35 + 0.15 * s, 5);
+    for (let j = 0; j < 4; j++) {                                               // its reflection, wavering below
+      const f = fl * fade * (0.55 - 0.12 * j);
+      push(x + 0.06 * s * Math.sin(sim.t * 3 + k.ph + j * 1.7), y - (0.18 + 0.12 * j) * s, 0.85 * f, 0.5 * f, 0.18 * f, ps * 1.2, 0);
+    }
+    if (k.own && k.big > 1.2) {                                                 // incense smoke curling up
+      for (let i = 0; i < 3; i++) {
+        const [u0, lean] = sticks[i];
+        for (let p = 0; p < 6; p++) {
+          const a = (sim.t * 0.35 + p / 6 + i * 0.31) % 1, g = 0.32 * (1 - a);
+          dot(u0 + ns * q * lean + 0.07 * a * Math.sin(a * 7 + i * 2 + sim.t), 0.72 + 0.6 * a, [g, g, g * 1.15], 1, thin);
+        }
+      }
+    }
+  }
+  if (k === sim.mine && sim.ritual.stage === 'wish') {                          // a glow that grows while you wish
+    const h = sim.ritual.hold;
+    push(x, y + 0.3 * s, 0.3 * h, 0.25 * h, 0.14 * h, (1 + 1.5 * h) * s * 0.7, 5);
+  }
+}
+function emitKrathongs(sim, push) {
+  const order = [...sim.krathongs].sort((a, b) => b.y - a.y);                   // far ones first, near ones on top
+  for (const k of order) emitKrathong(sim, k, push);
+}
+// A khom loy: a warm orange paper body, brightest just above the flame at its open bottom, and a soft glow.
+function emitLanterns(sim, push) {
+  for (const l of sim.lanterns) {
+    const s = lanternS(l), w = s, h = 1.4 * s, st = Math.max(0.1, 0.16 * s);
+    const fl = 0.8 + 0.2 * vnoise(sim.t * 5, l.ph * 10);
+    const nw = Math.ceil(w / st), nh = Math.ceil(h / st);
+    for (let j = 0; j <= nh; j++) {
+      const v = j / nh, hw = w * (0.62 + 0.38 * Math.sqrt(v)) * (v > 0.85 ? 1 - (v - 0.85) * 2.5 : 1);
+      for (let i = -nw; i <= nw; i++) {
+        const u = i * st;
+        if (Math.abs(u) > hw) continue;
+        const k = fl * (0.5 + 0.65 * (1 - v) * (1 - v)) * (Math.abs(u) > hw - st ? 0.7 : 1);
+        push(l.x + u, l.y + v * h, 1.0 * k, 0.55 * k, 0.16 * k, st * 1.35, 4);
+      }
+    }
+    push(l.x, l.y + 0.1 * h, 1.0 * fl, 0.92 * fl, 0.6 * fl, Math.max(0.3, st * 1.8), 4);   // the flame
+    push(l.x, l.y + 0.4 * h, 0.8 * fl, 0.4 * fl, 0.1 * fl, 1.2 + 5 * s, 5);
+    push(l.x, l.y + 0.1 * h, 0.5 * fl, 0.35 * fl, 0.12 * fl, 0.6 + 1.5 * s, 5);
+    const ry = 2 * WATER_TOP - l.y;
+    if (l.y > WATER_TOP && ry > 1) {                                            // its wavering reflection on the river
+      for (let j = 0; j < 4; j++) {
+        const f = fl * (0.6 - 0.13 * j);
+        push(l.x + 0.3 * Math.sin(sim.t * 2.2 + l.ph + j * 1.9), ry - j * 0.45 * Math.max(0.3, dk(ry)), f, 0.55 * f, 0.16 * f, 0.5 + 0.6 * s, 0);
+      }
+    }
+  }
+}
+function emitFireworks(sim, push) {
+  for (const s of sim.shells) {
+    for (let j = 0; j < 6; j++) {
+      const k = 1 - j / 6;
+      push(s.x - s.vx * 0.03 * j, s.y - j * 0.35, k, 0.85 * k, 0.6 * k, 0.3, 4);
+    }
+  }
+  for (const f of sim.flashes) {                                                // a burst lights the sky and the river
+    const a = 1 - f.age / FLASH_LIFE, k = a * a, c = FW_COLS[f.col];
+    push(f.x, f.y, c[0] * 0.45 * k, c[1] * 0.45 * k, c[2] * 0.45 * k, 20, 5);
+    push(f.x, Math.max(3, 2 * WATER_TOP - f.y), c[0] * 0.2 * k, c[1] * 0.2 * k, c[2] * 0.2 * k, 20, 5);
+    push(f.x, WATER_TOP - 2, c[0] * 0.16 * k, c[1] * 0.16 * k, c[2] * 0.16 * k, 12, 5);
+  }
+  for (let i = 0; i < sim.sparks.length; i++) {
+    const p = sim.sparks[i], a = p.age / p.life, f = Math.pow(1 - a, 0.8) * 1.6, m = ss(0, 0.3, a), c = FW_COLS[p.col];
+    const r = (1 + (c[0] - 1) * m) * f, g = (1 + (c[1] - 1) * m) * f, b = (0.9 + (c[2] - 0.9) * m) * f;
+    push(p.x, p.y, r, g, b, 0.6, 4);
+    const tn = p.kind === 2 ? 5 : 2, tl = p.kind === 2 ? 0.1 : 0.05;           // a trail behind it; long for the willow
+    for (let j = 1; j <= tn; j++) {
+      const q = 0.6 * (1 - j / (tn + 1));
+      push(p.x - p.vx * tl * j, p.y - p.vy * tl * j, r * q, g * q, b * q, 0.42, 4);
+    }
+    if (i % 4 === 0) push(p.x, p.y, r * 0.35, g * 0.35, b * 0.35, 2.8, 5);
+    if (i % 2 === 0 && p.y > WATER_TOP) push(p.x + 0.25 * Math.sin(sim.t * 3 + i), 2 * WATER_TOP - p.y, r * 0.32, g * 0.32, b * 0.32, 0.4, 0);
+  }
+}
+// The parts that move or change, every frame.
+function emitDynamic(sim, push) {
+  emitSky(sim, push);
+  emitWater(sim, push);
+  emitKrathongs(sim, push);
+  emitLanterns(sim, push);
+  emitFireworks(sim, push);
+}
+// SIM-END
+
+// ---------- config ----------
+const params = new URLSearchParams(location.search);
+const RAMP = ' .,:-~=+*vxo%#&W@';
+const CELL_SIZES = [4, 5, 6, 8, 10];
+const SEED = 1;
+const LAYER_MAX = [8000, 2000, 26000, 2400, 24000, 2400];
+// Colour management off before the first THREE.Color is built, so colours reach the shaders unchanged.
+THREE.ColorManagement.enabled = false;
+const BG = new THREE.Color(0x03050c);
+
+const state = {
+  flower: FLOWERS.includes(params.get('flower')) ? params.get('flower') : 'lotus',
+  paused: false, cellIdx: 1, recording: false, cardClosed: false,
+};
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+if (reduceMotion.matches) state.paused = true;
+
+// ---------- renderer + ASCII pass ----------
+const canvas = document.getElementById('c');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: false });
+} catch (err) {
+  document.getElementById('nogl').hidden = false;
+  throw err;
+}
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+
+let rt = null, grid = { cols: 1, rows: 1, cw: 8, ch: 14 }, aspect = 1;
+const asciiUniforms = {
+  uScene: { value: null }, uAtlas: { value: null }, uGrid: { value: new THREE.Vector2() },
+  uCell: { value: new THREE.Vector2() }, uCount: { value: RAMP.length }, uBg: { value: BG },
+};
+const asciiMat = new THREE.ShaderMaterial({
+  uniforms: asciiUniforms,
+  vertexShader: `void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: `
+    uniform sampler2D uScene, uAtlas; uniform vec2 uGrid, uCell; uniform float uCount; uniform vec3 uBg;
+    void main(){
+      vec2 cell = floor(gl_FragCoord.xy / uCell);
+      vec3 c = texture2D(uScene, (cell + 0.5) / uGrid).rgb;
+      float lum = max(max(c.r, c.g), c.b);
+      float idx = floor(clamp(pow(lum, 0.75) * 1.1, 0.0, 0.999) * uCount);
+      vec2 local = fract(gl_FragCoord.xy / uCell);
+      float g = texture2D(uAtlas, vec2((idx + local.x) / uCount, local.y)).a;
+      vec3 col = c / max(lum, 1e-3) * (0.45 + 0.75 * lum);
+      gl_FragColor = vec4(mix(uBg, col, g), 1.0);
+    }`,
+  depthTest: false, depthWrite: false,
+});
+const asciiScene = new THREE.Scene();
+asciiScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), asciiMat));
+const screenCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+function buildAtlas(cw, ch) {
+  const cv = document.createElement('canvas');
+  cv.width = cw * RAMP.length; cv.height = ch;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `bold ${Math.round(ch * 0.82)}px Menlo, Consolas, "DejaVu Sans Mono", monospace`;
+  [...RAMP].forEach((s, i) => ctx.fillText(s, i * cw + cw / 2, ch / 2 + 1));
+  const tex = new THREE.CanvasTexture(cv);
+  tex.minFilter = tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  return tex;
+}
+
+// ---------- river scene: sky, moon, far bank, chedis and water (one shader), then six point layers ----------
+// The shader uses a GLSL port of the SIM block's hash2, vnoise, bankTop, treeTop, chediW and chediAt (unsigned
+// 32-bit maths, as in WebGL 2), the same maths as the terminal version's static cells.
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);
+const camera = new THREE.OrthographicCamera(0, 1, WORLD_H, 0, -1, 1);
+const F = (v) => (Number.isInteger(v) ? `${v}.0` : String(v));   // a JS number as a GLSL float literal
+
+const riverUniforms = {
+  uSize: { value: new THREE.Vector2(1, WORLD_H) }, uMoon: { value: new THREE.Vector3() }, uChedi: { value: new THREE.Vector4() },
+};
+const riverMat = new THREE.ShaderMaterial({
+  uniforms: riverUniforms, depthTest: false, depthWrite: false,
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    precision highp float; precision highp int;
+    uniform vec2 uSize; uniform vec3 uMoon; uniform vec4 uChedi;
+    varying vec2 vUv;
+    const float WATER_TOP = ${F(WATER_TOP)}, BANK_Y = ${F(BANK_Y)}, TOP = ${F(WORLD_H)};
+    float hash2(int x, int y){ uint h = uint(x) * 374761393u + uint(y) * 668265263u; h = (h ^ (h >> 13u)) * 1274126177u;
+      return float(h ^ (h >> 16u)) / 4294967296.0; }
+    float vnoise(float x, float y){ float xi = floor(x), yi = floor(y), xf = x - xi, yf = y - yi;
+      float u = xf * xf * (3.0 - 2.0 * xf), v = yf * yf * (3.0 - 2.0 * yf); int X = int(xi), Y = int(yi);
+      float a = hash2(X, Y), b = hash2(X + 1, Y), c = hash2(X, Y + 1), d = hash2(X + 1, Y + 1);
+      return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+    float dk(float y){ return clamp(1.0 - y / 38.0, 0.1, 1.0); }
+    float bankTop(float x){ return 35.0 + 0.45 * vnoise(x * 0.3, 2.0); }
+    float treeTop(float x){ return 36.0 + 4.6 * vnoise(x * 0.13, 5.0) + 1.4 * vnoise(x * 0.5, 9.0); }
+    float chediW(float rel, float H){
+      if (rel < 0.0 || rel > 1.0) return -1.0;
+      if (rel < 0.04) return 0.44 * H;
+      if (rel < 0.08) return 0.38 * H;
+      if (rel < 0.12) return 0.32 * H;
+      if (rel < 0.21) return H * (0.29 - 0.025 * floor((rel - 0.12) / 0.03));
+      if (rel < 0.5) { float q = (rel - 0.21) / 0.29; return H * (0.27 - 0.08 * q * q) * sqrt(1.0 - 0.8 * q * q); }
+      if (rel < 0.55) return 0.07 * H;
+      float q = (rel - 0.55) / 0.45;
+      return H * (0.04 * (1.0 - q) + 0.003) * (fract(q * 14.0) < 0.3 ? 1.5 : 1.0);
+    }
+    float chediOne(float x, float y, float cx, float H){
+      float rel = (y - BANK_Y) / H, w = chediW(rel, H);
+      if (w > 0.0 && abs(x - cx) < w) {
+        float u = (x - cx) / w;
+        float g = 0.22 + 0.78 * pow(0.5 + 0.5 * u, 1.4);
+        if (rel >= 0.21 && rel < 0.5) g += 0.35 * exp(-(u - 0.4) * (u - 0.4) / 0.05);
+        float e = rel < 0.12 ? fract(rel / 0.04) : rel < 0.21 ? fract((rel - 0.12) / 0.03) : -1.0;
+        if (e >= 0.0 && e < 0.2) g *= 0.5;
+        if (rel >= 0.55 && fract((rel - 0.55) / 0.45 * 14.0) < 0.3) g *= 1.25;
+        return g;
+      }
+      return 0.0;
+    }
+    float chediAt(float x, float y){ float g = chediOne(x, y, uChedi.x, uChedi.y); return g > 0.0 ? g : chediOne(x, y, uChedi.z, uChedi.w); }
+    vec3 above(float x, float y){                                          // sky, moon, trees, bank and chedis
+      float t = clamp((y - WATER_TOP) / (TOP - WATER_TOP), 0.0, 1.0);
+      vec3 c = mix(vec3(0.13, 0.14, 0.25), vec3(0.008, 0.012, 0.04), pow(t, 0.45));
+      float dm = length(vec2(x - uMoon.x, y - uMoon.y)), hr = dm / (uMoon.z * 3.5);
+      c += vec3(0.1, 0.11, 0.15) * exp(-hr * hr);
+      if (dm < uMoon.z) c = vec3(0.93, 0.9, 0.78) * (0.8 + 0.2 * vnoise(x * 0.9 + 3.0, y * 0.9));
+      float tt = treeTop(x);
+      if (y < tt) c = y > tt - 0.35 ? vec3(0.12, 0.15, 0.17) : vec3(0.008, 0.014, 0.02);
+      if (y < bankTop(x)) c = vec3(0.025, 0.03, 0.035);
+      if (y < WATER_TOP + 0.25) c = vec3(0.07, 0.08, 0.1);
+      float g = chediAt(x, y);
+      if (g > 0.0) c = vec3(0.6, 0.42, 0.12) * g;
+      return c;
+    }
+    void main(){
+      vec2 p = vUv * uSize; float x = p.x, y = p.y;
+      vec3 col;
+      if (y >= WATER_TOP) col = above(x, y);
+      else {                                                                // the river: ripples, reflections, moonlight
+        float d = dk(y), f = y / WATER_TOP;
+        col = mix(vec3(0.012, 0.024, 0.06), vec3(0.05, 0.07, 0.13), pow(f, 1.4));
+        float n = vnoise(x / (2.2 * d), y / (0.32 * d)), n2 = vnoise(x / (1.1 * d) + 7.0, y / (0.22 * d) + 3.0);
+        float xr = x + (n2 - 0.5) * 2.0 * (1.2 - d), ry = 2.0 * WATER_TOP - y + (n - 0.5) * 0.8;
+        col = col * (0.75 + 0.5 * n) + above(xr, ry) * (0.4 + 0.3 * n2);
+        float w = (x - uMoon.x) / (2.6 + 0.55 * (WATER_TOP - y));
+        col += vec3(0.16, 0.17, 0.21) * exp(-w * w) * (0.35 + 0.65 * f) * (0.4 + 0.6 * n2);
+      }
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+});
+const riverMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), riverMat);
+riverMesh.frustumCulled = false;
+riverMesh.renderOrder = 0;
+scene.add(riverMesh);
+
+const pointUniforms = { uPx: { value: 1 } };
+// kind: 'max' (solid square, brightest channel wins: lights on the sky and water), 'square' (solid), 'roundmax'
+// (disc, brightest wins: lanterns and fireworks, so a dying spark never darkens what is behind it) or 'glow' (soft additive)
+function makeLayer(max, kind) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(max * 3), 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(max * 3), 3));
+  geo.setAttribute('size', new THREE.BufferAttribute(new Float32Array(max), 1));
+  geo.setDrawRange(0, 0);
+  const frag = {
+    max: `varying vec3 vCol; void main(){ gl_FragColor = vec4(vCol, 1.0); }`,
+    square: `varying vec3 vCol; void main(){ gl_FragColor = vec4(vCol, 1.0); }`,
+    roundmax: `varying vec3 vCol; void main(){ if (length(gl_PointCoord - 0.5) > 0.5) discard; gl_FragColor = vec4(vCol, 1.0); }`,
+    glow: `varying vec3 vCol; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard; gl_FragColor = vec4(vCol * pow(1.0 - r, 2.0), 1.0); }`,
+  }[kind];
+  const mat = new THREE.ShaderMaterial({
+    uniforms: pointUniforms, depthTest: false, depthWrite: false,
+    transparent: kind !== 'square',
+    blending: kind === 'glow' ? THREE.AdditiveBlending : kind === 'square' ? THREE.NormalBlending : THREE.CustomBlending,
+    vertexShader: `
+      attribute vec3 color; attribute float size; uniform float uPx; varying vec3 vCol;
+      void main(){ vCol = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = max(1.0, size * uPx); }`,
+    fragmentShader: frag,
+  });
+  if (kind === 'max' || kind === 'roundmax') { mat.blendEquation = THREE.MaxEquation; mat.blendSrc = THREE.OneFactor; mat.blendDst = THREE.OneFactor; }
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  pts.userData.n = 0;
+  return pts;
+}
+const KINDS = ['max', 'square', 'square', 'square', 'roundmax', 'glow'];
+const layers = LAYER_MAX.map((max, i) => makeLayer(max, KINDS[i]));
+layers.forEach((L, i) => { L.renderOrder = i + 1; });
+scene.add(...layers);
+const STATIC_LAYERS = [1, 3];
+
+function pushPoint(x, y, r, g, b, size, layer) {
+  const L = layers[layer], geo = L.geometry, n = L.userData.n;
+  if (n >= geo.attributes.size.count) return;
+  geo.attributes.position.array.set([x, y, 0], n * 3);
+  geo.attributes.color.array.set([r, g, b], n * 3);
+  geo.attributes.size.array[n] = size;
+  L.userData.n = n + 1;
+}
+function commit(ids) {
+  for (const i of ids) {
+    const geo = layers[i].geometry;
+    geo.setDrawRange(0, layers[i].userData.n);
+    for (const k of ['position', 'color', 'size']) geo.attributes[k].needsUpdate = true;
+  }
+}
+function uploadStatic() {
+  for (const i of STATIC_LAYERS) layers[i].userData.n = 0;
+  emitStatic(sim, pushPoint);
+  commit(STATIC_LAYERS);
+}
+const DYNAMIC_LAYERS = [0, 2, 4, 5];
+function uploadDynamic() {
+  for (const i of DYNAMIC_LAYERS) layers[i].userData.n = 0;
+  emitDynamic(sim, pushPoint);
+  commit(DYNAMIC_LAYERS);
+}
+
+// ---------- simulation state ----------
+let sim = null;
+let lastClick = '';
+
+function syncView() {
+  riverUniforms.uSize.value.set(sim.Wu, sim.Hu);
+  const [mx, my, mr] = sim.L.moon;
+  riverUniforms.uMoon.value.set(mx, my, mr);
+  const [[c1, h1], [c2, h2]] = sim.L.chedis;
+  riverUniforms.uChedi.value.set(c1, h1, c2, h2);
+  riverMesh.scale.set(sim.Wu, sim.Hu, 1);
+  riverMesh.position.set(sim.Wu / 2, sim.Hu / 2, 0);
+  camera.left = 0; camera.right = sim.Wu; camera.top = sim.Hu; camera.bottom = 0;
+  camera.updateProjectionMatrix();
+}
+// The layout follows the view's width, so a new size starts the night again.
+function restart() {
+  sim = makeSim(aspect, SEED, state.flower);
+  lastClick = '';
+  state.cardClosed = false;
+  uploadStatic();
+}
+function act(msg) { lastClick = msg; syncPanel(); }
+function chooseFlower(i) {
+  act(setFlower(sim, i));
+  state.flower = FLOWERS[sim.flower];
+}
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight, dpr = renderer.getPixelRatio();
+  renderer.setSize(w, h, false);
+  const size = CELL_SIZES[state.cellIdx];
+  const cw = Math.round(size * dpr), ch = Math.round(size * 1.75 * dpr);
+  const cols = Math.ceil((w * dpr) / cw), rows = Math.ceil((h * dpr) / ch);
+  grid = { cols, rows, cw, ch };
+  // 2 texels per cell across and 3.5 down, so a texel is square on screen and round points stay round.
+  const rw = cols * 2, rh = Math.round(rows * 3.5);
+  if (rt) rt.dispose();
+  rt = new THREE.WebGLRenderTarget(rw, rh, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+  asciiUniforms.uScene.value = rt.texture;
+  if (asciiUniforms.uAtlas.value) asciiUniforms.uAtlas.value.dispose();
+  asciiUniforms.uAtlas.value = buildAtlas(cw, ch);
+  asciiUniforms.uGrid.value.set(cols, rows);
+  asciiUniforms.uCell.value.set(cw, ch);
+  pointUniforms.uPx.value = rh / WORLD_H;
+  const newAspect = (cols * cw) / (rows * ch);
+  const changed = Math.abs(newAspect - aspect) > 1e-6;
+  aspect = newAspect;
+  if (sim && changed) restart();
+}
+
+// ---------- screenshot + recording ----------
+let wantShot = false, recorder = null, chunks = [];
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function toggleRecord() {
+  if (recorder) { recorder.stop(); return; }
+  if (typeof MediaRecorder === 'undefined') return;
+  const stream = canvas.captureStream(30);
+  const type = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
+  if (!type) return;
+  recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 });
+  chunks = [];
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  recorder.onstop = () => {
+    download(new Blob(chunks, { type }), `loy-krathong.${type.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
+    recorder = null; state.recording = false;
+    syncPanel();
+  };
+  recorder.start(); state.recording = true;
+}
+
+// ---------- input ----------
+const hint = document.getElementById('hint');
+const hideHint = () => hint.classList.add('gone');
+function toWorld(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  return [(clientX - rect.left) / rect.width * sim.Wu, (1 - (clientY - rect.top) / rect.height) * sim.Hu];
+}
+let swipe = null;   // where a drag started while your krathong waits to be let go
+canvas.addEventListener('pointerdown', (e) => {
+  hideHint(); canvas.focus();
+  const [x, y] = toWorld(e.clientX, e.clientY), st = sim.ritual.stage;
+  if (st === 'wish') { holdWish(sim, true); canvas.setPointerCapture(e.pointerId); }
+  else if (st === 'letgo') { swipe = [x, y]; canvas.setPointerCapture(e.pointerId); }
+  else act(poke(sim, x, y));
+});
+canvas.addEventListener('pointerup', (e) => {
+  if (sim.ritual.stage === 'wish') holdWish(sim, false);
+  if (swipe && sim.ritual.stage === 'letgo') {
+    const [x, y] = toWorld(e.clientX, e.clientY), dx = x - swipe[0], dy = y - swipe[1];
+    act(Math.hypot(dx, dy) >= 2 ? letGo(sim, dx, dy) : 'swipe the water to let it go');
+  }
+  swipe = null;
+});
+canvas.addEventListener('pointercancel', () => { holdWish(sim, false); swipe = null; });
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  // A focused panel button or slider keeps Space, Enter and the arrows for itself.
+  const inControl = e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement;
+  if (inControl && (k === ' ' || k === 'enter' || k.startsWith('arrow'))) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  hideHint();
+  const st = sim.ritual.stage;
+  if (k === ' ' && st === 'wish') { if (!e.repeat) holdWish(sim, true); e.preventDefault(); }
+  else if (k === ' ') { state.paused = !state.paused; e.preventDefault(); }
+  else if (k === 'enter') { if (!e.repeat) act(advance(sim)); }
+  else if (k.startsWith('arrow') && st === 'letgo') {
+    const dir = { arrowup: [0, 1], arrowdown: [0, -1], arrowleft: [-1, 0], arrowright: [1, 0] }[k];
+    act(letGo(sim, dir[0], dir[1])); e.preventDefault();
+  }
+  else if (k >= '1' && k <= '4') chooseFlower(Number(k) - 1);
+  else if (k === 't') act(toggleRitual(sim));
+  else if (k === 'c') act(toggleOffering(sim, 'coin'));
+  else if (k === 'o') act(toggleOffering(sim, 'hair'));
+  else if (k === 'l') act(launchLantern(sim));
+  else if (k === 'f') act(fireworks(sim, 3));
+  else if (k === 'r') restart();
+  else if (k === 'h') { state.cellIdx = (state.cellIdx + 1) % CELL_SIZES.length; resize(); }
+  else if (k === 's') wantShot = true;
+  else if (k === 'v') toggleRecord();
+  else return;
+  syncPanel();
+});
+window.addEventListener('keyup', (e) => { if (e.key === ' ') holdWish(sim, false); });
+window.addEventListener('blur', () => holdWish(sim, false));
+window.addEventListener('resize', resize);
+
+/* ---------- panel ---------- */
+const menu = document.getElementById('menu');
+const panel = document.getElementById('panel');
+const cellInput = document.getElementById('cell'), cellOut = document.getElementById('cell-v');
+const recBtn = document.getElementById('rec');
+panel.addEventListener('submit', (e) => e.preventDefault());
+menu.addEventListener('click', () => {
+  const open = panel.hidden;
+  panel.hidden = !open;
+  menu.setAttribute('aria-expanded', String(open));
+});
+for (const b of panel.querySelectorAll('[data-flower]')) b.addEventListener('click', () => chooseFlower(Number(b.dataset.flower)));
+document.getElementById('own').addEventListener('click', () => { hideHint(); act(toggleRitual(sim)); });
+document.getElementById('lantern').addEventListener('click', () => act(launchLantern(sim)));
+document.getElementById('fw').addEventListener('click', () => act(fireworks(sim, 3)));
+cellInput.max = String(CELL_SIZES.length - 1);
+cellInput.addEventListener('input', () => { state.cellIdx = Number(cellInput.value); resize(); syncPanel(); });
+document.getElementById('shot').addEventListener('click', () => { wantShot = true; });
+recBtn.addEventListener('click', () => { toggleRecord(); syncPanel(); });
+
+/* ---------- the "float my own" card ---------- */
+const card = document.getElementById('ritual'), rTitle = document.getElementById('r-title'), rText = document.getElementById('r-text');
+const rFlowers = document.getElementById('r-flowers'), rOffer = document.getElementById('r-offer');
+const rBar = document.getElementById('r-bar'), rFill = rBar.querySelector('span');
+const rMain = document.getElementById('r-main'), rAlt = document.getElementById('r-alt');
+const STEP_COPY = {
+  prepare: ['Prepare your krathong', 'Pick the flowers and what goes inside: a coin for the river spirits, and a lock of your hair so the river carries away last year’s bad luck.', 'Next: light it', 'Put it down'],
+  light: ['Light it', 'Light the candle and the three incense sticks.', 'Light the candle', 'Put it down'],
+  wish: ['Make a wish', 'Press and hold to make your wish silently. Let go early and nothing happens.', 'Hold to wish', 'Put it down'],
+  letgo: ['Let it go', 'Swipe the water to give your krathong to the river. Once it leaves your hands it never comes back.', 'Let it go', 'Put it down'],
+  away: ['It floats away', 'Your krathong drifts off down the river. Its candle stays lit until it is out of sight.', 'Float another', 'Close'],
+};
+const ORDER = ['prepare', 'light', 'wish', 'letgo'];
+let shownStage = '';
+for (const b of rFlowers.querySelectorAll('[data-rflower]')) b.addEventListener('click', () => chooseFlower(Number(b.dataset.rflower)));
+for (const b of rOffer.querySelectorAll('[data-offer]')) b.addEventListener('click', () => act(toggleOffering(sim, b.dataset.offer)));
+rMain.addEventListener('pointerdown', (e) => { if (sim.ritual.stage === 'wish') { holdWish(sim, true); rMain.setPointerCapture(e.pointerId); } });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) rMain.addEventListener(ev, () => holdWish(sim, false));
+rMain.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && sim.ritual.stage === 'wish') { e.preventDefault(); if (!e.repeat) holdWish(sim, true); } });
+rMain.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') holdWish(sim, false); });
+rMain.addEventListener('click', () => {
+  const st = sim.ritual.stage;
+  if (st === 'wish') return;                       // the wish is held, not clicked
+  if (st === 'away') { state.cardClosed = false; act(toggleRitual(sim)); return; }
+  act(advance(sim));
+});
+rAlt.addEventListener('click', () => {
+  if (sim.ritual.stage === 'away') { state.cardClosed = true; syncPanel(); return; }
+  act(toggleRitual(sim));
+});
+function syncCard() {
+  const st = sim.ritual.stage;
+  card.hidden = st === 'off' || (st === 'away' && state.cardClosed);
+  if (card.hidden) { shownStage = ''; return; }
+  if (st !== shownStage) {
+    shownStage = st;
+    const [title, text, main, alt] = STEP_COPY[st];
+    rTitle.textContent = title; rText.textContent = text; rMain.textContent = main; rAlt.textContent = alt;
+    rFlowers.hidden = rOffer.hidden = st !== 'prepare';
+    rBar.hidden = st !== 'wish';
+    const at = ORDER.indexOf(st);
+    for (const s of card.querySelectorAll('[data-step]')) {
+      const i = ORDER.indexOf(s.dataset.step);
+      s.classList.toggle('on', i === at);
+      s.classList.toggle('done', at < 0 || i < at);
+    }
+  }
+  if (st === 'prepare') {
+    for (const b of rFlowers.querySelectorAll('[data-rflower]')) b.setAttribute('aria-pressed', String(Number(b.dataset.rflower) === sim.flower));
+    for (const b of rOffer.querySelectorAll('[data-offer]')) b.setAttribute('aria-pressed', String(Boolean(sim.mine[b.dataset.offer])));
+  }
+  if (st === 'wish') {
+    const pct = Math.floor(sim.ritual.hold * 100);
+    rFill.style.width = `${pct}%`;
+    rBar.setAttribute('aria-valuenow', String(pct));
+  }
+}
+
+// Keys and buttons change the same state; this copies it back into the panel.
+function syncPanel() {
+  for (const b of panel.querySelectorAll('[data-flower]')) b.setAttribute('aria-pressed', String(Number(b.dataset.flower) === sim.flower));
+  cellInput.value = String(state.cellIdx);
+  cellOut.textContent = `${CELL_SIZES[state.cellIdx]} px`;
+  recBtn.setAttribute('aria-pressed', String(state.recording));
+  syncCard();
+}
+
+// ---------- overlays ----------
+const hudBL = document.getElementById('hud-bl'), hudTR = document.getElementById('hud-tr'),
+      hudTL = document.getElementById('hud-tl'), visitsEl = document.getElementById('visits');
+function statusLine() {
+  if (sim.note) { lastClick = sim.note; sim.note = ''; }
+  const second = `index.html · ${CELL_SIZES[state.cellIdx]}px cells · grid ${grid.cols}×${grid.rows}${state.paused ? ' · paused' : ''}${lastClick ? ` · last: ${lastClick}` : ''}`;
+  return `${statusText(sim)}\n${second}`;
+}
+function updateOverlays() {
+  hudBL.textContent = statusLine();
+  hudTR.textContent = `◆ t ${sim.t.toFixed(2).padStart(5, '0')}s`;
+  hudTL.textContent = state.recording ? '● REC (V to stop)' : '';
+  // The visit counter shares the top-left with the REC line, so it steps aside while a recording runs.
+  visitsEl.hidden = state.recording || !visitsEl.textContent;
+  syncCard();
+}
+
+// ---------- loop ----------
+function draw() {
+  syncView();
+  uploadDynamic();
+  renderer.setRenderTarget(rt); renderer.render(scene, camera);
+  renderer.setRenderTarget(null); renderer.render(asciiScene, screenCam);
+  if (wantShot) { wantShot = false; canvas.toBlob((b) => b && download(b, 'loy-krathong.png')); }
+  updateOverlays();
+}
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!state.paused) stepSim(sim, dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+resize();
+restart();
+syncPanel();
+requestAnimationFrame(frame);
+// Test hook. drawAt(t) restarts the night, runs it to t seconds in 1/30 s steps, pauses and draws that frame
+// (background tabs throttle requestAnimationFrame); run(s) goes on for s more seconds the same way.
+const runFor = (s) => { const end = sim.t + s; while (sim.t + 1e-9 < end) stepSim(sim, Math.min(1 / 30, end - sim.t)); state.paused = true; draw(); return hudBL.textContent; };
+window.__loy = { state, sim: () => sim, poke: (x, y) => act(poke(sim, x, y)), toggleRitual: () => act(toggleRitual(sim)), advance: () => act(advance(sim)),
+  holdWish: (on) => holdWish(sim, on), letGo: (dx, dy) => act(letGo(sim, dx, dy)), setFlower: (i) => chooseFlower(i),
+  offering: (w) => act(toggleOffering(sim, w)), lantern: () => act(launchLantern(sim)), fireworks: (n) => act(fireworks(sim, n)), grid: () => grid,
+  drawAt: (t) => { restart(); return runFor(t); }, run: runFor };
+
+// visit counter: one visit per browser per day, counted by functions/api/visits.js on Cloudflare.
+// If the counter cannot be reached (for example on a local server) it stays hidden.
+(async function showVisits() {
+  const el = document.getElementById('visits');
+  const key = 'loykrathong-visit-day';
+  const today = new Date().toISOString().slice(0, 10);
+  let counted = false;
+  try { counted = localStorage.getItem(key) === today; } catch (e) { /* storage blocked: count once per load */ }
+  try {
+    const res = await fetch('/api/visits', { method: counted ? 'GET' : 'POST', headers: { accept: 'application/json' } });
+    if (!res.ok) return;
+    const { count } = await res.json();
+    if (!Number.isFinite(count)) return;
+    try { localStorage.setItem(key, today); } catch (e) { /* fine */ }
+    el.textContent = `${new Intl.NumberFormat('en-US').format(count)} ${count === 1 ? 'visit' : 'visits'}`;
+    el.hidden = state.recording;   // updateOverlays owns this from here on, once per frame
+  } catch (e) { /* no counter: nothing to show */ }
+})();
+</script>
+</body>
+</html>
